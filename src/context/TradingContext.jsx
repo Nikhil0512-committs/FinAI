@@ -76,11 +76,12 @@ export const TradingProvider = ({ children }) => {
   const [coolingOffTimer, setCoolingOffTimer] = useState(null); // seconds left
 
   // Fetch initial stocks and portfolio
-  const fetchPortfolio = async () => {
-    if (!token) return;
+  const fetchPortfolio = async (authToken = token) => {
+    const activeToken = authToken || token || localStorage.getItem('finai_token');
+    if (!activeToken) return;
     try {
       const res = await fetch(`${API_BASE}/api/portfolio`, {
-        headers: { 'Authorization': `Bearer ${token}` }
+        headers: { 'Authorization': `Bearer ${activeToken}` }
       });
       if (res.ok) {
         const data = await res.json();
@@ -96,11 +97,12 @@ export const TradingProvider = ({ children }) => {
     }
   };
 
-  const fetchTrades = async () => {
-    if (!token) return;
+  const fetchTrades = async (authToken = token) => {
+    const activeToken = authToken || token || localStorage.getItem('finai_token');
+    if (!activeToken) return;
     try {
       const res = await fetch(`${API_BASE}/api/trades`, {
-        headers: { 'Authorization': `Bearer ${token}` }
+        headers: { 'Authorization': `Bearer ${activeToken}` }
       });
       if (res.ok) {
         const data = await res.json();
@@ -157,11 +159,12 @@ export const TradingProvider = ({ children }) => {
     }
   };
 
-  const fetchWatchlist = async () => {
-    if (!token) return;
+  const fetchWatchlist = async (authToken = token) => {
+    const activeToken = authToken || token || localStorage.getItem('finai_token');
+    if (!activeToken) return;
     try {
       const res = await fetch(`${API_BASE}/api/watchlist`, {
-        headers: { 'Authorization': `Bearer ${token}` }
+        headers: { 'Authorization': `Bearer ${activeToken}` }
       });
       if (res.ok) {
         const data = await res.json();
@@ -412,14 +415,24 @@ export const TradingProvider = ({ children }) => {
     }
   };
 
+  const refreshUserData = async (authToken = token) => {
+    const activeToken = authToken || token || localStorage.getItem('finai_token');
+    if (!activeToken) return;
+    await Promise.allSettled([
+      fetchPortfolio(activeToken),
+      fetchTrades(activeToken),
+      fetchWatchlist(activeToken)
+    ]);
+  };
+
   useEffect(() => {
     fetchStockList();
-    fetchWatchlist();
-    fetchPortfolio(userId);
-    fetchTrades(userId);
-    // fetchApiKeys();
     fetchMarketStatus();
-  }, [userId]);
+    const activeToken = token || localStorage.getItem('finai_token');
+    if (activeToken) {
+      refreshUserData(activeToken);
+    }
+  }, [userId, token]);
 
   const wsRef = React.useRef(null);
 
@@ -975,6 +988,9 @@ export const TradingProvider = ({ children }) => {
         watchlist,
         toggleWatchlist,
         fetchWatchlist,
+        fetchPortfolio,
+        fetchTrades,
+        refreshUserData,
         apiKeys,
         saveApiKeys,
         fetchApiKeys,

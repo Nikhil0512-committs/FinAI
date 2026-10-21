@@ -38,14 +38,36 @@ class DBLockProxy:
         self.local = threading.local()
 
     def __enter__(self):
-        self.local.conn = self.pool.getconn()
-        self.local.conn.autocommit = True
+        depth = getattr(self.local, 'depth', 0)
+        conn = getattr(self.local, 'conn', None)
+        if depth == 0 or conn is None:
+            try:
+                if conn is not None and getattr(conn, 'closed', False):
+                    self.local.conn = None
+            except Exception:
+                self.local.conn = None
+
+            if getattr(self.local, 'conn', None) is None:
+                self.local.conn = self.pool.getconn()
+                self.local.conn.autocommit = True
+            self.local.depth = 1
+        else:
+            self.local.depth = depth + 1
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        if hasattr(self.local, 'conn'):
-            self.pool.putconn(self.local.conn)
-            del self.local.conn
+        depth = getattr(self.local, 'depth', 1) - 1
+        if depth <= 0:
+            self.local.depth = 0
+            conn = getattr(self.local, 'conn', None)
+            if conn is not None:
+                try:
+                    self.pool.putconn(conn)
+                except Exception:
+                    pass
+                self.local.conn = None
+        else:
+            self.local.depth = depth
 
 class FinAIDatabase:
     def __init__(self):
@@ -73,16 +95,21 @@ class FinAIDatabase:
         
     @property
     def sqlite_conn(self):
-        if not hasattr(self._db_lock.local, 'conn'):
-            self.local_temp_conn = self.pool.getconn()
-            self.local_temp_conn.autocommit = True
-            return self.local_temp_conn
+        conn = getattr(self._db_lock.local, 'conn', None)
+        if conn is not None and not getattr(conn, 'closed', False):
+            return conn
+        self._db_lock.__enter__()
         return self._db_lock.local.conn
 
     def _cleanup_temp_conn(self):
-        if hasattr(self, 'local_temp_conn'):
-            self.pool.putconn(self.local_temp_conn)
-            del self.local_temp_conn
+        conn = getattr(self._db_lock.local, 'conn', None)
+        if conn is not None:
+            try:
+                self.pool.putconn(conn)
+            except Exception:
+                pass
+            self._db_lock.local.conn = None
+            self._db_lock.local.depth = 0
 
     def _cursor(self):
         """Thread-safe cursor context manager. Acquires _db_lock before creating a cursor."""
@@ -1395,7 +1422,7 @@ class FinAIDatabase:
             side = t['side']
             trade_val = float(t['total_value'])
             
-            live_px = self.get_symbol_live_price(t['symbol'])
+            live_px = self.get_symbol_live_price(t['symbol'], skip_yfinance=True)
             
             if side == 'BUY':
                 invested += trade_val
@@ -1433,6 +1460,12 @@ class FinAIDatabase:
 
         with self._db_lock:
             cursor = self.sqlite_conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
+            # Case-insensitive duplicate check
+            cursor.execute("SELECT user_id FROM users WHERE LOWER(username) = LOWER(%s) OR LOWER(email) = LOWER(%s)", (username_clean, email_clean))
+            if cursor.fetchone():
+                cursor.close()
+                raise ValueError("Username or Email already registered.")
+
             try:
                 cursor.execute("""
                     INSERT INTO users (user_id, username, email, password_hash)
@@ -1459,12 +1492,24 @@ class FinAIDatabase:
         with self._db_lock:
             cursor = self.sqlite_conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
             cursor.execute("""
-                SELECT * FROM users WHERE (username = %s OR email = %s) AND password_hash = %s
+                SELECT * FROM users 
+                WHERE (LOWER(username) = LOWER(%s) OR LOWER(email) = LOWER(%s)) AND password_hash = %s
+                LIMIT 1
             """, (username_clean, username_clean.lower(), password_hash))
             row = cursor.fetchone()
             cursor.close()
         if not row:
             raise ValueError("Invalid username or password.")
+        return {'user_id': row['user_id'], 'username': row['username'], 'email': row['email']}
+
+    def get_user_by_id(self, user_id):
+        with self._db_lock:
+            cursor = self.sqlite_conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
+            cursor.execute("SELECT user_id, username, email, created_at FROM users WHERE user_id = %s LIMIT 1", (user_id,))
+            row = cursor.fetchone()
+            cursor.close()
+        if not row:
+            return None
         return {'user_id': row['user_id'], 'username': row['username'], 'email': row['email']}
 
     def execute_paper_trade(self, user_id, symbol, side, quantity, price, sentiment_tag='Neutral', product_type='DELIVERY', order_type='MARKET', stop_loss=None, take_profit=None, market_features=None):
@@ -1588,14 +1633,17 @@ class FinAIDatabase:
             row = cursor.fetchone()
             return dict(row) if row else {'status': 'CLOSED', 'symbol': symbol_upper, 'quantity': quantity, 'price': price}
 
-    def process_sl_tp_triggers(self):
-        """Scans all active EXECUTED trades and automatically triggers SL/TP square-offs."""
+    def process_sl_tp_triggers(self, user_id=None):
+        """Scans active EXECUTED trades and automatically triggers SL/TP square-offs."""
         if not self.is_market_open():
             return []
             
         with self._db_lock:
             cursor = self.sqlite_conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
-            cursor.execute("SELECT * FROM trades WHERE status = 'EXECUTED' AND (stop_loss IS NOT NULL OR take_profit IS NOT NULL)")
+            if user_id:
+                cursor.execute("SELECT * FROM trades WHERE user_id = %s AND status = 'EXECUTED' AND (stop_loss IS NOT NULL OR take_profit IS NOT NULL)", (user_id,))
+            else:
+                cursor.execute("SELECT * FROM trades WHERE status = 'EXECUTED' AND (stop_loss IS NOT NULL OR take_profit IS NOT NULL)")
             open_trades = [dict(r) for r in cursor.fetchall()]
             cursor.close()
 
@@ -1798,12 +1846,18 @@ class FinAIDatabase:
             cursor.close()
 
     def get_api_keys(self):
+        import time
+        now = time.time()
+        if hasattr(self, '_api_keys_cache') and self._api_keys_cache is not None and (now - getattr(self, '_api_keys_cache_ts', 0) < 30):
+            return dict(self._api_keys_cache)
         with self._db_lock:
             cursor = self.sqlite_conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
             cursor.execute("SELECT key_name, key_value FROM api_keys")
             result = {r[0]: r[1] for r in cursor.fetchall()}
             cursor.close()
-        return result
+            self._api_keys_cache = result
+            self._api_keys_cache_ts = now
+        return dict(result)
 
     def get_user_watchlist(self, user_id):
         with self._db_lock:
@@ -1831,28 +1885,29 @@ class FinAIDatabase:
             self.sqlite_conn.commit()
             cursor.close()
 
-
     def get_accepted_rules(self, user_id):
         try:
-            with psycopg2.connect(self.db_url, sslmode='require') as conn:
-                with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-                    cur.execute("SELECT rule_type, threshold FROM accepted_rules WHERE user_id = %s AND active = TRUE", (user_id,))
-                    rows = cur.fetchall()
-                    return {row['rule_type']: float(row['threshold']) for row in rows}
+            with self._db_lock:
+                cursor = self.sqlite_conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
+                cursor.execute("SELECT rule_type, threshold FROM accepted_rules WHERE user_id = %s AND active = TRUE", (user_id,))
+                rows = cursor.fetchall()
+                cursor.close()
+                return {row['rule_type']: float(row['threshold']) for row in rows}
         except Exception as e:
-            print(f"Error fetching rules: {e}")
+            print(f"[DB Error] Error fetching rules for {user_id}: {e}")
             return {}
 
     def save_accepted_rule(self, user_id, rule_type, threshold):
         try:
-            with psycopg2.connect(self.db_url, sslmode='require') as conn:
-                with conn.cursor() as cur:
-                    cur.execute("UPDATE accepted_rules SET active = FALSE WHERE user_id = %s AND rule_type = %s", (user_id, rule_type))
-                    cur.execute("INSERT INTO accepted_rules (user_id, rule_type, threshold) VALUES (%s, %s, %s)", (user_id, rule_type, threshold))
-                conn.commit()
+            with self._db_lock:
+                cursor = self.sqlite_conn.cursor()
+                cursor.execute("UPDATE accepted_rules SET active = FALSE WHERE user_id = %s AND rule_type = %s", (user_id, rule_type))
+                cursor.execute("INSERT INTO accepted_rules (user_id, rule_type, threshold) VALUES (%s, %s, %s)", (user_id, rule_type, threshold))
+                self.sqlite_conn.commit()
+                cursor.close()
             return True
         except Exception as e:
-            print(f"Error saving rule: {e}")
+            print(f"[DB Error] Error saving rule for {user_id}: {e}")
             return False
 
 db = FinAIDatabase()

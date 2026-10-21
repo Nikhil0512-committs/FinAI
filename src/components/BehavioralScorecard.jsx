@@ -108,7 +108,7 @@ export const BehavioralScorecard = () => {
       }
     };
     fetchProfile();
-  }, [trades, userId]);
+  }, [trades, userId, token]);
 
   const tradesList = profileData?.trade_audits || trades || [];
   const tradesAnalyzed = profileData?.trade_count !== undefined ? profileData.trade_count : (tradesList.length || 0);
@@ -695,7 +695,7 @@ export const BehavioralScorecard = () => {
                   <div className="text-[10px] font-mono text-gray-500 uppercase tracking-widest mb-2">Cost of Impatience</div>
                   <h3 className="text-xl font-mono text-white mb-4 uppercase">Overbought FOMO</h3>
                   <div className="text-[11px] text-gray-400 font-sans leading-relaxed mb-6">
-                    Chasing green candles (buying when RSI > 70) almost guarantees buying the top before a pullback.
+                    Chasing green candles (buying when RSI &gt; 70) almost guarantees buying the top before a pullback.
                   </div>
                 </div>
                 

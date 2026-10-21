@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useTrading } from '../context/TradingContext';
 import { X, User, Lock, Mail, ArrowRight, ShieldCheck, CheckCircle2 } from 'lucide-react';
 
 export const AuthModal = () => {
   const { isAuthModalOpen, setIsAuthModalOpen, login, register } = useAuth();
+  const { refreshUserData } = useTrading() || {};
   const [mode, setMode] = useState('login'); // 'login' | 'signup'
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -25,11 +27,14 @@ export const AuthModal = () => {
       setLoading(false);
       if (res.success) {
         setSuccess('Logged in successfully!');
+        if (refreshUserData && res.token) {
+          refreshUserData(res.token);
+        }
         setTimeout(() => {
           setIsAuthModalOpen(false);
           setUsername('');
           setPassword('');
-        }, 800);
+        }, 200);
       } else {
         setError(res.error);
       }
@@ -43,12 +48,15 @@ export const AuthModal = () => {
       setLoading(false);
       if (res.success) {
         setSuccess('Account registered & logged in!');
+        if (refreshUserData && res.token) {
+          refreshUserData(res.token);
+        }
         setTimeout(() => {
           setIsAuthModalOpen(false);
           setUsername('');
           setEmail('');
           setPassword('');
-        }, 800);
+        }, 200);
       } else {
         setError(res.error);
       }

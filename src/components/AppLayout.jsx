@@ -213,8 +213,8 @@ export const AppLayout = ({ children }) => {
 
                   <div className="relative">
                     <div onClick={() => setIsProfileOpen(!isProfileOpen)} className={`flex items-center gap-2 rounded-full px-1.5 py-1.5 pr-4 border cursor-pointer transition-colors ml-2 ${isDarkMode ? 'bg-[#131722] border-[#1C212D] hover:bg-[#1C212D]' : 'bg-gray-100 border-gray-200 hover:bg-gray-200'}`}>
-                        <div className="w-7 h-7 bg-blue-600 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-inner">{user?.username?.[0]?.toUpperCase() || 'N'}</div>
-                        <span className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{user?.username || 'Nick'}</span>
+                        <div className="w-7 h-7 bg-cyan-950/70 border border-cyan-800 text-cyan-400 rounded-full flex items-center justify-center text-xs font-bold shadow-inner">{user?.username?.[0]?.toUpperCase() || 'G'}</div>
+                        <span className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{user?.username || 'Guest Trader'}</span>
                         <ChevronDown className="w-4 h-4 text-gray-500 ml-1" />
                     </div>
                     {isProfileOpen && (

@@ -40,7 +40,13 @@ app.add_middleware(
     max_age=86400,
 )
 
-limiter = Limiter(key_func=get_remote_address)
+def get_real_client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "127.0.0.1"
+
+limiter = Limiter(key_func=get_real_client_ip)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
@@ -372,7 +378,7 @@ def get_candles(symbol: str, timeframe: str = Query('5m'), limit: int = 150):
     return db.get_stock_candles(symbol, timeframe=tf_clean, limit=limit)
 
 @app.post("/api/auth/register")
-@limiter.limit("5/minute")
+@limiter.limit("30/minute")
 def register_user(request: Request, req: RegisterRequest):
     try:
         user = db.register_user(req.username, req.email, req.password)
@@ -382,7 +388,7 @@ def register_user(request: Request, req: RegisterRequest):
         raise HTTPException(status_code=400, detail=str(e))
 
 @app.post("/api/auth/login")
-@limiter.limit("10/minute")
+@limiter.limit("60/minute")
 def login_user(request: Request, req: LoginRequest):
     try:
         user = db.authenticate_user(req.username, req.password)
@@ -391,9 +397,23 @@ def login_user(request: Request, req: LoginRequest):
     except Exception as e:
         raise HTTPException(status_code=401, detail=str(e))
 
+@app.get("/api/auth/me")
+def get_auth_me(user_id: str = Depends(get_current_user)):
+    user = db.get_user_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    portfolio = db.get_portfolio(user_id)
+    trade_count = db.get_trade_count(user_id)
+    return {
+        "status": "SUCCESS",
+        "user": user,
+        "portfolio": portfolio,
+        "trade_count": trade_count
+    }
+
 @app.get("/api/portfolio")
 def get_portfolio(user_id: str = Depends(get_current_user)):
-    db.process_sl_tp_triggers()
+    db.process_sl_tp_triggers(user_id=user_id)
     db.process_amo_executions(user_id)
     db.process_eod_square_off(user_id)
     portfolio = db.get_portfolio(user_id)

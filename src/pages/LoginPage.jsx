@@ -70,25 +70,16 @@ export const LoginPage = () => {
   const handleQuickDemo = async () => {
     setError(null);
     setLoading(true);
-    // Attempt login with demo user; if not found, register it automatically
     const demoUser = 'demo_trader';
     const demoPass = 'finai2026';
     const res = await login(demoUser, demoPass);
     if (res.success) {
-      setSuccess('Signed in as Demo Trader. Entering terminal...');
+      setSuccess('Signed in as Demo Trader. Entering workspace...');
       if (refreshUserData && res.token) refreshUserData(res.token);
-      setTimeout(() => navigate('/dashboard'), 250);
+      setTimeout(() => navigate('/dashboard'), 200);
     } else {
-      // Auto-register demo account
-      const regRes = await register(demoUser, 'demo@finai.io', demoPass);
       setLoading(false);
-      if (regRes.success) {
-        setSuccess('Demo account initialized! Loading portfolio...');
-        if (refreshUserData && regRes.token) refreshUserData(regRes.token);
-        setTimeout(() => navigate('/dashboard'), 250);
-      } else {
-        setError('Could not connect to demo session. Please try standard sign-in.');
-      }
+      setError(res.error || 'Authentication error. Please try again.');
     }
   };
 
@@ -142,13 +133,13 @@ export const LoginPage = () => {
             type="button"
             onClick={handleQuickDemo}
             disabled={loading}
-            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-cyan-950/30 border border-cyan-800/40 text-cyan-300 hover:bg-cyan-950/50 hover:border-cyan-600 transition-all text-xs font-mono"
+            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-cyan-950/40 border border-cyan-700/60 text-cyan-300 hover:bg-cyan-900/50 hover:border-cyan-500 transition-all text-xs font-mono group"
           >
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-cyan-400 shrink-0" />
-              <span className="font-semibold">Quick 1-Click Demo Trader</span>
+              <Sparkles className="w-4 h-4 text-[#00E6A8] shrink-0" />
+              <span className="font-semibold text-slate-100">1-Click Demo Trader Access</span>
             </div>
-            <span className="text-[10px] text-cyan-500 uppercase tracking-widest font-bold">Instant Access →</span>
+            <span className="text-[10px] text-[#00E6A8] uppercase tracking-widest font-black group-hover:translate-x-0.5 transition-transform">Instant Sign In →</span>
           </button>
 
           {/* Status Messages */}
@@ -174,18 +165,20 @@ export const LoginPage = () => {
           )}
 
           {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-4" autoComplete="on">
             <div className="space-y-1.5">
-              <label className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">
+              <label htmlFor="login-username" className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">
                 {mode === 'login' ? 'Username or Email' : 'Trader Username'}
               </label>
               <div className="relative">
                 <User className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
                 <input
                   type="text"
+                  id="login-username"
+                  name="username"
                   required
-                  autoFocus
-                  placeholder={mode === 'login' ? 'e.g. nikhil_trader or nikhil@finai.io' : 'e.g. nikhil_trader'}
+                  autoComplete="username"
+                  placeholder={mode === 'login' ? 'e.g. demo_trader or Nikhil' : 'e.g. nikhil_trader'}
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   className="w-full bg-slate-950 border border-slate-800 text-xs text-slate-100 pl-10 pr-4 py-2.5 rounded-xl focus:outline-none focus:border-[#00E6A8] font-mono transition-colors"
@@ -199,12 +192,15 @@ export const LoginPage = () => {
                 animate={{ opacity: 1, height: 'auto' }} 
                 className="space-y-1.5"
               >
-                <label className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">Email Address</label>
+                <label htmlFor="login-email" className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">Email Address</label>
                 <div className="relative">
                   <Mail className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
                   <input
                     type="email"
+                    id="login-email"
+                    name="email"
                     required
+                    autoComplete="email"
                     placeholder="e.g. nikhil@gmail.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -215,12 +211,15 @@ export const LoginPage = () => {
             )}
 
             <div className="space-y-1.5">
-              <label className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">Password</label>
+              <label htmlFor="login-password" className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">Password</label>
               <div className="relative">
                 <Lock className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
                 <input
                   type="password"
+                  id="login-password"
+                  name="password"
                   required
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                   placeholder="••••••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}

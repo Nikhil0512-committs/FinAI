@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useTrading } from '../context/TradingContext';
-import { X, User, Lock, Mail, ArrowRight, ShieldCheck, CheckCircle2 } from 'lucide-react';
+import { X, User, Lock, Mail, ArrowRight, ShieldCheck, CheckCircle2, Sparkles } from 'lucide-react';
 
 export const AuthModal = () => {
   const { isAuthModalOpen, setIsAuthModalOpen, login, register } = useAuth();
@@ -15,6 +15,25 @@ export const AuthModal = () => {
   const [success, setSuccess] = useState(null);
 
   if (!isAuthModalOpen) return null;
+
+  const handleQuickDemo = async () => {
+    setError(null);
+    setLoading(true);
+    const demoUser = 'demo_trader';
+    const demoPass = 'finai2026';
+    const res = await login(demoUser, demoPass);
+    if (res.success) {
+      setSuccess('Signed in as Demo Trader!');
+      if (refreshUserData && res.token) refreshUserData(res.token);
+      setTimeout(() => {
+        setIsAuthModalOpen(false);
+        setLoading(false);
+      }, 200);
+    } else {
+      setLoading(false);
+      setError(res.error || 'Failed to authenticate demo session.');
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -104,6 +123,20 @@ export const AuthModal = () => {
           </button>
         </div>
 
+        {/* Quick Demo Button */}
+        <button
+          type="button"
+          onClick={handleQuickDemo}
+          disabled={loading}
+          className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-cyan-950/40 border border-cyan-700/60 text-cyan-300 hover:bg-cyan-900/50 hover:border-cyan-500 transition-all text-xs font-mono group"
+        >
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-[#00E6A8] shrink-0" />
+            <span className="font-semibold text-slate-100">1-Click Demo Trader Access</span>
+          </div>
+          <span className="text-[10px] text-[#00E6A8] uppercase tracking-widest font-black group-hover:translate-x-0.5 transition-transform">Instant Sign In →</span>
+        </button>
+
         {/* Error / Success Banners */}
         {error && (
           <div className="p-3 bg-rose-950/80 border border-rose-800 text-rose-300 text-xs rounded-xl font-medium">
@@ -118,17 +151,20 @@ export const AuthModal = () => {
         )}
 
         {/* Form Inputs */}
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4" autoComplete="on">
           <div className="space-y-1">
-            <label className="text-[11px] font-mono font-bold text-slate-400 uppercase">
+            <label htmlFor="modal-username" className="text-[11px] font-mono font-bold text-slate-400 uppercase">
               {mode === 'login' ? 'Username or Email Address' : 'Username / Trader Handle'}
             </label>
             <div className="relative">
               <User className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
               <input
                 type="text"
+                id="modal-username"
+                name="username"
                 required
-                placeholder={mode === 'login' ? 'e.g. nikhil_trader or nikhil@gmail.com' : 'e.g. nikhil_trader'}
+                autoComplete="username"
+                placeholder={mode === 'login' ? 'e.g. demo_trader or Nikhil' : 'e.g. nikhil_trader'}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 className="w-full bg-slate-950 border border-slate-800 text-xs text-slate-100 pl-10 pr-4 py-2.5 rounded-xl focus:outline-none focus:border-cyan-500 font-mono"
@@ -143,7 +179,10 @@ export const AuthModal = () => {
                 <Mail className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
                 <input
                   type="email"
+                  id="modal-email"
+                  name="email"
                   required
+                  autoComplete="email"
                   placeholder="e.g. nikhil@gmail.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -154,12 +193,15 @@ export const AuthModal = () => {
           )}
 
           <div className="space-y-1">
-            <label className="text-[11px] font-mono font-bold text-slate-400 uppercase">Password</label>
+            <label htmlFor="modal-password" className="text-[11px] font-mono font-bold text-slate-400 uppercase">Password</label>
             <div className="relative">
               <Lock className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
               <input
                 type="password"
+                id="modal-password"
+                name="password"
                 required
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                 placeholder="••••••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

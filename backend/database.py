@@ -258,6 +258,13 @@ class FinAIDatabase:
         """)
 
         # Initialize Default Demo User if not exists
+        cursor.execute("SELECT COUNT(*) FROM users WHERE username = 'demo_trader'")
+        if cursor.fetchone()[0] == 0:
+            import hashlib
+            d_pass = hashlib.sha256('finai2026'.encode()).hexdigest()
+            cursor.execute("INSERT INTO users (user_id, username, email, password_hash) VALUES ('usr_demotrader01', 'demo_trader', 'demo@finai.io', %s) ON CONFLICT (username) DO NOTHING", (d_pass,))
+            cursor.execute("INSERT INTO portfolio (user_id, cash_balance, initial_balance) VALUES ('usr_demotrader01', 100000.0, 100000.0) ON CONFLICT (user_id) DO NOTHING")
+
         cursor.execute("SELECT COUNT(*) FROM portfolio WHERE user_id = 'default_user'")
         if cursor.fetchone()[0] == 0:
             cursor.execute("INSERT INTO portfolio (user_id, cash_balance, initial_balance) VALUES ('default_user', 100000.0, 100000.0)")

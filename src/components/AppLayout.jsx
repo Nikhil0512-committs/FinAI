@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTrading } from '../context/TradingContext';
 import { 
   Search, Bell, Sun, Moon, LayoutDashboard, TrendingUp, 
-  BrainCircuit, BarChart3, History, Settings, ChevronDown, LogOut, Star
+  BrainCircuit, BarChart3, History, Settings, ChevronDown, LogOut, LogIn, Star
 } from 'lucide-react';
 
 const SidebarLink = ({ to, icon: Icon, label }) => {
@@ -19,7 +19,7 @@ const SidebarLink = ({ to, icon: Icon, label }) => {
 };
 
 export const AppLayout = ({ children }) => {
-  const { user, logout } = useAuth();
+  const { user, logout, isAuthenticated, setIsAuthModalOpen } = useAuth();
   const { trades, marketIndices, stockList, setSelectedStock, portfolio } = useTrading();
   const navigate = useNavigate();
   
@@ -40,8 +40,14 @@ export const AppLayout = ({ children }) => {
   const unreadCount = recentTrades.length;
 
   const handleLogout = () => {
+    setIsProfileOpen(false);
     logout();
     navigate('/login');
+  };
+
+  const handleSignIn = () => {
+    setIsProfileOpen(false);
+    setIsAuthModalOpen(true);
   };
   
   return (
@@ -218,12 +224,22 @@ export const AppLayout = ({ children }) => {
                         <ChevronDown className="w-4 h-4 text-gray-500 ml-1" />
                     </div>
                     {isProfileOpen && (
+                      <>
+                      <div className="fixed inset-0 z-40" onClick={() => setIsProfileOpen(false)} />
                       <div className={`absolute right-0 mt-3 w-48 rounded-xl border shadow-xl z-50 overflow-hidden ${isDarkMode ? 'bg-[#131722] border-[#1C212D]' : 'bg-white border-gray-200'}`}>
-                        <button onClick={handleLogout} className={`w-full text-left px-4 py-3 text-sm font-medium flex items-center gap-2 transition-colors ${isDarkMode ? 'text-rose-400 hover:bg-rose-500/10' : 'text-rose-600 hover:bg-rose-50'}`}>
-                          <LogOut className="w-4 h-4" />
-                          Logout
-                        </button>
+                        {isAuthenticated ? (
+                          <button onClick={handleLogout} className={`w-full text-left px-4 py-3 text-sm font-medium flex items-center gap-2 transition-colors ${isDarkMode ? 'text-rose-400 hover:bg-rose-500/10' : 'text-rose-600 hover:bg-rose-50'}`}>
+                            <LogOut className="w-4 h-4" />
+                            Sign out
+                          </button>
+                        ) : (
+                          <button onClick={handleSignIn} className={`w-full text-left px-4 py-3 text-sm font-medium flex items-center gap-2 transition-colors ${isDarkMode ? 'text-[#00E6A8] hover:bg-[#00E6A8]/10' : 'text-emerald-600 hover:bg-emerald-50'}`}>
+                            <LogIn className="w-4 h-4" />
+                            Sign in
+                          </button>
+                        )}
                       </div>
+                      </>
                     )}
                   </div>
               </div>

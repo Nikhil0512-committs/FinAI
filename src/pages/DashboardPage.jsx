@@ -92,7 +92,7 @@ export const DashboardPage = () => {
     <div className="min-h-screen bg-[#050812] text-gray-300 font-sans selection:bg-cyan-500/30 selection:text-cyan-200 pb-20">
       
       {/* ─── 1. TOP NAVBAR STRIP ─── */}
-      <div className="border-b border-gray-900 bg-[#050812] px-6 lg:px-12 py-3 flex items-center justify-between sticky top-0 z-50">
+      <div className="border-b border-gray-900 bg-[#050812] px-6 lg:px-12 py-3 flex items-center justify-between sticky top-0 z-10">
         <div className="flex items-center gap-4">
           <div className="w-2 h-2 rounded-full bg-cyan-500 animate-pulse" />
           <span className="text-[10px] font-mono uppercase tracking-widest text-cyan-400">FinAI Dashboard</span>

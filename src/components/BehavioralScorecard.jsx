@@ -172,7 +172,7 @@ export const BehavioralScorecard = () => {
     <div className="min-h-screen bg-[#050811] text-gray-300 font-sans selection:bg-cyan-500/30 selection:text-cyan-200 pb-20">
       
       {/* HEADER */}
-      <header className="border-b border-gray-900 bg-[#050811] px-6 lg:px-12 py-4 flex items-center justify-between sticky top-0 z-50">
+      <header className="border-b border-gray-900 bg-[#050811] px-6 lg:px-12 py-4 flex items-center justify-between sticky top-0 z-10">
         <div>
           <h1 className="text-[13px] font-mono text-white font-bold tracking-widest uppercase">FinAI Behavioral Scorecard</h1>
           <div className="text-[10px] font-mono text-gray-500 uppercase tracking-widest mt-0.5">Quantitative Trader Psychology & Habits Analysis</div>
